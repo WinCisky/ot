@@ -1,2 +1,4 @@
+# Unsubscribe links of the review emails: answered by the app. Keep this line first, old emails use it.
+/unsubscribe/* https://opentrust.fly.dev/unsubscribe/:splat 200
 # Netlify settings for single-page application
 /* /index.html 200

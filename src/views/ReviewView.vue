@@ -32,6 +32,9 @@ const { t } = useI18n({
         ★
       </div>
     </div>
+    <p v-if="failed" role="alert">
+      {{ t('Your review was not saved. Write a few words and try again.') }}
+    </p>
     <div class="input__submit">
       <div class="button" @click="submitReview">
         {{ t('Submit') }}
@@ -52,6 +55,7 @@ export default {
       description: "",
       score: 4,
       loaded: false,
+      failed: false,
     }
   },
   mounted() {
@@ -88,6 +92,7 @@ export default {
       this.score = val;
     },
     async submitReview() {
+      this.failed = false;
       let uuid = "";
       if (this.$route.params.uuid)
         uuid = this.$route.params.uuid.toString();
@@ -95,8 +100,8 @@ export default {
         uuid = this.$route.query.order.toString();
       let descr = (document.getElementById('description') as HTMLInputElement).value;;
       if (uuid && typeof (uuid) === "string") {
-        const REVIEW_URL = "https://opentrust.simo.deno.net";
-        await fetch(REVIEW_URL + "/" + uuid, {
+        const REVIEW_URL = "https://opentrust.fly.dev/api/reviews";
+        const response = await fetch(REVIEW_URL + "/" + uuid, {
           method: "POST",
           mode: "cors",
           headers: {
@@ -108,9 +113,14 @@ export default {
             score: this.score,
             name: this.$route.query.name ? this.$route.query.name.toString() : "",
           })
-        })
+        }).catch(() => null);
+        // 409: this order already has a review
+        if (response?.ok || response?.status === 409) {
+          this.$router.push(`/thanks`);
+          return;
+        }
       }
-      this.$router.push(`/thanks`);
+      this.failed = true;
     }
   }
 }
