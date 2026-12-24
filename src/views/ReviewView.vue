@@ -1,262 +1,182 @@
 <script lang="ts" setup>
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-const { t } = useI18n({
-  useScope: 'global'
-})
+import { useMeta } from 'vue-meta';
+import { useRoute, useRouter } from 'vue-router';
+import EmailPage from '../components/EmailPage.vue';
+import { supabase } from '../supabase';
+import type { Database } from '../types/supabase';
+
+const REVIEW_URL = 'https://opentrust.fly.dev/api/reviews';
+
+const { t } = useI18n({ useScope: 'global' });
+const route = useRoute();
+const router = useRouter();
+useMeta({ title: t('Leave a review') });
+
+// Old emails have the store, the order and the name after the "?".
+const read = (...values: unknown[]) => values.find((value) => typeof value === 'string' && value) as string | undefined ?? '';
+const shop = read(route.params.shop, route.query.shop);
+const order = read(route.params.uuid, route.query.order);
+
+const shopName = ref('');
+const ready = ref(false);
+const score = ref(0);
+const description = ref('');
+const error = ref('');
+const sending = ref(false);
+
+watch([score, description], () => { error.value = ''; });
+
+const title = computed(() => shopName.value
+  ? t('How was your order from {store}?', { store: shopName.value })
+  : t('How was your order?'));
+
+onMounted(async () => {
+  try {
+    const { data } = await supabase.from('shop_names').select().eq('shop', shop);
+    const rows = data as Database['public']['Views']['shop_names']['Row'][] | null;
+    shopName.value = rows?.[0]?.name ?? '';
+  } finally {
+    ready.value = true;
+  }
+});
+
+async function submit() {
+  if (sending.value) return;
+  error.value = !score.value ? t('Choose a score from 1 to 5 stars.')
+    : !description.value.trim() ? t('Write a few words about your order.')
+    : '';
+  if (error.value) return;
+
+  sending.value = true;
+  const response = await fetch(`${REVIEW_URL}/${encodeURIComponent(order)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description: description.value, score: score.value, name: read(route.query.name) }),
+  }).catch(() => null);
+  sending.value = false;
+
+  // 409: this order already has a review
+  if (response?.ok || response?.status === 409) router.push('/thanks');
+  else error.value = response?.status === 404
+    ? t('This link is not valid.')
+    : t('Your review was not saved. Please try again.');
+}
 </script>
-      
+
 <template>
-  <div class="card">
-    <div class="text__greetings">
-      <p>
-        {{ t('Hello,') }}
-      </p>
-      <p>
-        {{ t('write about your shopping experience') }}
-      </p>
-      <p>
-        {{ t('on ') + shopName }}
-      </p>
-    </div>
-    <div class="input__description">
-      <textarea id="description" required placeholder="Description"
-        v-on:input="auto_grow"></textarea>
-    </div>
-    <div class="text__requirement">
-      <p>
-        {{ t('Give a score') }}
-      </p>
-    </div>
-    <div class="input__stars">
-      <div v-for="n in 5" class="input__stars__star" :class="{ 'active': score >= n }" @click="changeScore(n)">
-        ★
-      </div>
-    </div>
-    <p v-if="failed" role="alert">
-      {{ t('Your review was not saved. Write a few words and try again.') }}
-    </p>
-    <div class="input__submit">
-      <div class="button" @click="submitReview">
-        {{ t('Submit') }}
-      </div>
-    </div>
-  </div>
+  <EmailPage>
+    <form novalidate @submit.prevent="submit">
+      <!-- Keeps its place while the store name arrives, so that nothing jumps. -->
+      <h1 :style="{ visibility: ready ? 'visible' : 'hidden' }">{{ title }}</h1>
+
+      <fieldset class="stars">
+        <legend>{{ t('Your score') }}</legend>
+        <label v-for="n in 5" :key="n" :class="{ active: score >= n }">
+          <input v-model="score" type="radio" name="score" :value="n" :aria-label="t('{n} out of 5', { n })">
+          <span aria-hidden="true">★</span>
+        </label>
+      </fieldset>
+
+      <label class="label" for="description">{{ t('Your review') }}</label>
+      <textarea id="description" v-model="description" rows="5" maxlength="2000"
+        :placeholder="t('What did you like? What could be better?')"></textarea>
+
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <button type="submit" :disabled="sending">{{ sending ? t('Sending…') : t('Publish your review') }}</button>
+    </form>
+
+    <template #footer>
+      {{ t('Your review will be public.') }}
+      <template v-if="shopName">{{ t('Opentrust collects reviews on behalf of {store}.', { store: shopName }) }}</template>
+      <br><router-link to="/privacy">{{ t('Privacy Policy') }}</router-link>
+    </template>
+  </EmailPage>
 </template>
 
-<script lang="ts">
-import { supabase } from '../supabase'
-import type { Database } from '../types/supabase'
-
-export default {
-  data() {
-    return {
-      shopName: "",
-      userName: "",
-      description: "",
-      score: 4,
-      loaded: false,
-      failed: false,
-    }
-  },
-  mounted() {
-    this.loadShopData();
-  },
-  methods: {
-    async loadShopData() {
-      let shop = "";
-      if (this.$route.params.shop)
-        shop = this.$route.params.shop.toString();
-      if (!shop && this.$route.query.shop) {
-        shop = this.$route.query.shop.toString();
-      }
-      if (shop && typeof (shop) === 'string') {
-        const result = await supabase
-          .from('shop_names')
-          .select()
-          .eq('shop', shop);
-        if (!result.error && result.data && result.data.length > 0) {
-          const rows = result.data as Database['public']['Views']['shop_names']['Row'][];
-          const first = rows[0];
-          if (first?.name) this.shopName = first.name;
-        }
-      }
-    },
-    auto_grow(event: Event) {
-      let element = event.target as HTMLElement;
-      if (element) {
-        element.style.height = "5px";
-        element.style.height = (element.scrollHeight + 20) + "px";
-      }
-    },
-    changeScore(val: number) {
-      this.score = val;
-    },
-    async submitReview() {
-      this.failed = false;
-      let uuid = "";
-      if (this.$route.params.uuid)
-        uuid = this.$route.params.uuid.toString();
-      if (!uuid && this.$route.query.order)
-        uuid = this.$route.query.order.toString();
-      let descr = (document.getElementById('description') as HTMLInputElement).value;;
-      if (uuid && typeof (uuid) === "string") {
-        const REVIEW_URL = "https://opentrust.fly.dev/api/reviews";
-        const response = await fetch(REVIEW_URL + "/" + uuid, {
-          method: "POST",
-          mode: "cors",
-          headers: {
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            description: descr,
-            score: this.score,
-            name: this.$route.query.name ? this.$route.query.name.toString() : "",
-          })
-        }).catch(() => null);
-        // 409: this order already has a review
-        if (response?.ok || response?.status === 409) {
-          this.$router.push(`/thanks`);
-          return;
-        }
-      }
-      this.failed = true;
-    }
-  }
-}
-</script>
-
-<style lang="scss">
-body {
-  background-color: #212121;
-}
-
-@media (prefers-color-scheme: light) {
-  body {
-    background-color: rgb(249, 250, 251);
-  }
-}
-</style>
-      
 <style scoped lang="scss">
-.card {
-  width: min(calc(100% - 60px), 350px);
-  margin: auto;
-  background-color: #424242;
+.stars {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 20px;
-  font-family: Roboto;
-  // border: 1px solid #ccc;
-  border-radius: 4px;
-  box-shadow: 0 0 #0000, 0 0 #0000, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-  ;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
 
-  .text {
+  label {
+    // Room for a finger, without moving the first star away from the margin.
+    padding: 0 8px 0 0;
+    font-size: 40px;
+    line-height: 48px;
+    color: #d1d5db;
+    cursor: pointer;
 
-    &__greetings,
-    &__requirement {
-      text-align: left;
-
-      &>p {
-        margin: 0;
-      }
+    &.active {
+      color: #f59e0b;
     }
   }
 
-  .input {
-    &__description {
-      width: 100%;
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
 
-      &>textarea {
-        display: block;
-        width: 100%;
-        box-sizing: border-box;
-        border-color: #cbd5e1;
-        border-radius: 5px;
-        font-family: Roboto;
-        font-size: 16px;
-        padding: 10px;
-        resize: vertical;
-
-        &:focus {
-          outline: 1px solid #2564eb22;
-
-        }
-
-        &::placeholder {
-          color: #ccc;
-          text-shadow: none;
-        }
-      }
-    }
-
-    &__stars {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 26px;
-      gap: 5px;
-
-      &__star {
-        cursor: pointer;
-
-        &.active {
-          color: orange;
-        }
-      }
-    }
-
-    &__submit {
-      margin-top: 20px;
-      width: 100%;
-      display: flex;
-      justify-content: flex-end;
-
-      &>.button {
-        // background-color: #2563EB;
-        background-color: transparent;
-        border: 2px solid #6D96EE;
-        border-radius: 4px;
-        padding: 6px 20px;
-        color: #6D96EE;
-        cursor: pointer;
-        font-weight: 600;
-
-        background: {
-          image: linear-gradient(45deg, #6D96EE 50%, transparent 50%);
-          position: 100%;
-          size: 400%;
-        }
-
-        transition: background 300ms ease-in-out;
-
-        &:hover {
-          background-position: 0;
-          color: #fff;
-        }
-      }
+    &:focus-visible + span {
+      outline: 2px solid #2563eb;
+      border-radius: 4px;
     }
   }
 }
 
+legend,
+.label {
+  display: block;
+  padding: 0;
+  font-weight: bold;
+}
 
-@media (prefers-color-scheme: light) {
-  .card {
-    background-color: #fff;
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0 24px;
+  padding: 12px;
+  border: 1px solid #cbd0d8;
+  border-radius: 6px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+  resize: vertical;
 
-    .input__submit {
-      &>.button {
-        border: 2px solid #2563EB;
-        color: #2563EB;
+  &:focus {
+    border-color: #2563eb;
+    outline: 1px solid #2563eb;
+  }
 
-        background: {
-          image: linear-gradient(45deg, #2563EB 50%, transparent 50%);
-        }
-      }
-    }
+  &::placeholder {
+    color: #6b7280;
+  }
+}
+
+.error {
+  margin: 0 0 16px;
+  color: #b91c1c;
+}
+
+button {
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #fff;
+  font: bold 16px/1.6 Arial, Helvetica, sans-serif;
+
+  &:hover {
+    background: #1d4ed8;
+  }
+
+  &:disabled {
+    opacity: .6;
+    cursor: default;
   }
 }
 </style>
-      

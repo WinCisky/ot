@@ -2,16 +2,9 @@ import { createI18n } from "vue-i18n";
 import enUS from "./en-US.json";
 import itIT from "./it-IT.json";
 
-var browserLang = navigator.language;
-const supportedLangs = [
-  "it-IT",
-  "en-US",
-];
-
-let lang = "en-US";
-if (supportedLangs.includes(browserLang)) {
-  lang = browserLang;
-}
+// The review emails say which language they are written in: the page opens in the same one.
+const asked = new URLSearchParams(window.location.search).get("lang") || navigator.language;
+const lang = asked.toLowerCase().startsWith("it") ? "it-IT" : "en-US";
 
 const i18n = createI18n<false>({
   legacy: false,
