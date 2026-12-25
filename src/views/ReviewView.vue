@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useMeta } from 'vue-meta';
 import { useRoute, useRouter } from 'vue-router';
 import EmailPage from '../components/EmailPage.vue';
+import Star from '../components/icons/Star.vue';
 import { supabase } from '../supabase';
 import type { Database } from '../types/supabase';
 
@@ -75,7 +76,7 @@ async function submit() {
         <legend>{{ t('Your score') }}</legend>
         <label v-for="n in 5" :key="n" :class="{ active: score >= n }">
           <input v-model="score" type="radio" name="score" :value="n" :aria-label="t('{n} out of 5', { n })">
-          <span aria-hidden="true">★</span>
+          <span aria-hidden="true"><Star /></span>
         </label>
       </fieldset>
 
@@ -88,7 +89,7 @@ async function submit() {
     </form>
 
     <template #footer>
-      {{ t('Your review will be public.') }}
+      {{ t('Your review will be public, next to the first letters of your email address.') }}
       <template v-if="shopName">{{ t('Opentrust collects reviews on behalf of {store}.', { store: shopName }) }}</template>
       <br><router-link to="/privacy">{{ t('Privacy Policy') }}</router-link>
     </template>
