@@ -137,7 +137,7 @@ const { t } = useI18n({
 @media (prefers-color-scheme: light) {
     .logo {
         &.opentrust {
-            fill: #2563EB;
+            fill: #111;
         }
 
         &:hover {
