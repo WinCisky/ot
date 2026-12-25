@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n';
+import Star from './icons/Star.vue';
 
 defineProps({
     msg: String
@@ -26,11 +27,7 @@ const count = ref(0)
             <div class="cube" id="cube" ref="cube">
                 <div class="splide__slide review side front" style="border-color: orange">
                     <div class="stars">
-                        <span class='active'>&#9733;</span>
-                        <span class='active'>&#9733;</span>
-                        <span class='active'>&#9733;</span>
-                        <span class='active'>&#9733;</span>
-                        <span class='active'>&#9733;</span>
+                        <Star v-for="n in 5" :key="n" />
                     </div>
                     <div class="content">
                         {{ t('Really good shop.') }}

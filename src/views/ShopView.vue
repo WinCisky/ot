@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '@splidejs/vue-splide/css';
 import Ot from '../components/icons/Ot.vue';
+import Star from '../components/icons/Star.vue';
 import { useMeta } from 'vue-meta';
 import { useRoute } from 'vue-router'
 import { Splide, SplideSlide } from '@splidejs/vue-splide';
@@ -53,7 +54,7 @@ const splide_options: Options = {
     <SplideSlide v-for="review in reviews_first_row" class="review">
       <div class="stars">
         <span v-for="index in 5" :key="index" :class="{ active: (review.score && review.score >= index) }">
-          &#9733;
+          <Star />
         </span>
       </div>
       <div class="content">
@@ -220,7 +221,7 @@ export default {
 
   .stars {
     font-size: large;
-    color: #f5f5f522;
+    color: #f5f5f544;
     text-align: left;
 
     .active {
@@ -244,7 +245,7 @@ export default {
     border-color: orange;
 
     .stars {
-      color: #f5f5f5;
+      color: #d1d5db;
 
       .active {
         color: orange;
