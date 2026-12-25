@@ -1,0 +1,8 @@
+# Security rules for the browser. Only our own scripts run, and only these two servers can be contacted:
+# Supabase (reads reviews) and the app (receives them). Add new ones here, or the browser blocks them.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://gjclmptpvaepykpghadl.supabase.co https://opentrust.fly.dev; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()

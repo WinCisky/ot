@@ -82,9 +82,7 @@ export default {
             });
         },
         openSearchResult(shop: string, name: string) {
-            // window.location.href = `/shops?shop=${shop}`;
-            const encodedShop = encodeURI(shop);
-            this.$router.push(`/shop/${encodedShop}?name=${name}`);
+            this.$router.push({ name: 'shop', params: { shop }, query: { name } });
         }
     }
 }
